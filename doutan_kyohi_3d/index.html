@@ -592,14 +592,18 @@ function bigText(t,c='#fff27a'){const el=$('big');el.textContent=t;el.style.colo
 // ================= サウンド =================
 let AC=null,NB=null,muted=false;const bgm={on:false,step:0,next:0};
 function initAudio(){if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;AC=new C();NB=AC.createBuffer(1,AC.sampleRate*.5,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
-  if(AC.state==='suspended')AC.resume();}
+  if(AC.state==='suspended')AC.resume();loadSE();}
+// 効果音ラボの効果音（sounds/ のmp3）。読めなかった音は下の合成音を使う
+const SE={},SE_KEYS=['mission','fever','event','wind','over','near','kosan','item','hit','heat','goods','fling','close','clear','break','alert'];let seLoading=false;
+function loadSE(){if(seLoading||!AC)return;seLoading=true;SE_KEYS.forEach(k=>{fetch('sounds/'+k+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>new Promise((ok,ng)=>AC.decodeAudioData(b,ok,ng))).then(buf=>{SE[k]=buf;}).catch(()=>{});});}
+function playSE(n,v){const b=SE[n];if(!b||muted)return false;const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;if(n==='near')s.playbackRate.value=1+Math.min(v,24)/48;g.gain.value=n==='over'||n==='clear'?.7:.55;s.connect(g);g.connect(AC.destination);s.start();return true;}
 function tone(f,dur,type='square',vol=.06,slide=0,when=0){if(!AC||muted)return;const t=when||AC.currentTime;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
   if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(40,f+slide),t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+.05);}
 function noise(dur,vol=.1,when=0,hp=0){if(!AC||muted)return;const t=when||AC.currentTime;const s=AC.createBufferSource();s.buffer=NB;const g=AC.createGain();
   g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);let node=s;if(hp){const f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=hp;s.connect(f);node=f;}
   node.connect(g);g.connect(AC.destination);s.start(t);s.stop(t+dur+.05);}
 const mf=m=>440*Math.pow(2,(m-69)/12);
-function sfx(n,v=0){if(!AC)return;const t=AC.currentTime;
+function sfx(n,v=0){if(!AC)return;if(playSE(n,v))return;const t=AC.currentTime;
   switch(n){
     case 'near':{const f=660*Math.pow(2,Math.min(v,24)/24);tone(f,.07,'square',.05);tone(f*1.5,.09,'square',.04,0,t+.05);break;}
     case 'hit':tone(260,.3,'sawtooth',.1,-200);noise(.2,.15);break;
