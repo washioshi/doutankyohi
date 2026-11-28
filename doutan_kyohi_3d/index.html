@@ -595,7 +595,10 @@ function initAudio(){if(!AC){const C=window.AudioContext||window.webkitAudioCont
   if(AC.state==='suspended')AC.resume();loadSE();}
 // 効果音ラボの効果音（sounds/ のmp3）。読めなかった音は下の合成音を使う
 const SE={},SE_KEYS=['mission','fever','event','wind','over','near','kosan','item','hit','heat','goods','fling','close','clear','break','alert'];let seLoading=false;
-function loadSE(){if(seLoading||!AC)return;seLoading=true;SE_KEYS.forEach(k=>{fetch('sounds/'+k+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>new Promise((ok,ng)=>AC.decodeAudioData(b,ok,ng))).then(buf=>{SE[k]=buf;}).catch(()=>{});});}
+function loadSE(){if(seLoading||!AC)return;seLoading=true;SE_KEYS.concat(['bgm']).forEach(k=>{fetch('sounds/'+k+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>new Promise((ok,ng)=>AC.decodeAudioData(b,ok,ng))).then(buf=>{SE[k]=buf;}).catch(()=>{});});}
+// BGM：魔王魂「8bit28 バーダックマン」（sounds/bgm.mp3）。読めなければ下の自動演奏
+let bgmSrc=null,bgmGain=null;
+function fileBgmTick(){if(!AC)return false;const want=bgm.on&&!muted&&!!SE.bgm;if(want&&!bgmSrc){bgmSrc=AC.createBufferSource();bgmGain=AC.createGain();bgmSrc.buffer=SE.bgm;bgmSrc.loop=true;bgmGain.gain.value=.4;bgmSrc.connect(bgmGain);bgmGain.connect(AC.destination);bgmSrc.start();}else if(!want&&bgmSrc){try{bgmSrc.stop();}catch(_){}bgmSrc=null;}if(bgmSrc)bgmSrc.playbackRate.value=S&&S.spurt?1.1:1;return !!SE.bgm;}
 function playSE(n,v){const b=SE[n];if(!b||muted)return false;const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;if(n==='near')s.playbackRate.value=1+Math.min(v,24)/48;g.gain.value=n==='over'||n==='clear'?.7:.55;s.connect(g);g.connect(AC.destination);s.start();return true;}
 function tone(f,dur,type='square',vol=.06,slide=0,when=0){if(!AC||muted)return;const t=when||AC.currentTime;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
   if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(40,f+slide),t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+.05);}
@@ -622,7 +625,7 @@ function sfx(n,v=0){if(!AC)return;if(playSE(n,v))return;const t=AC.currentTime;
     case 'mission':[0,4,7,12,16].forEach((s,i)=>tone(mf(76+s),.12,'triangle',.07,0,t+i*.06));break;
     case 'heat':tone(700,.08,'square',.04);tone(520,.1,'square',.04,0,t+.09);break;}}
 const CH=[[60,64,67],[57,60,64],[53,57,60],[55,59,62]],BS=[36,33,29,31],ARP=[0,1,2,3,2,1,3,2];
-setInterval(()=>{if(!AC||!bgm.on)return;const sd=60/(S&&S.spurt?168:152)/2;if(bgm.next<AC.currentTime)bgm.next=AC.currentTime+.05;
+setInterval(()=>{if(fileBgmTick())return;if(!AC||!bgm.on)return;const sd=60/(S&&S.spurt?168:152)/2;if(bgm.next<AC.currentTime)bgm.next=AC.currentTime+.05;
   while(bgm.next<AC.currentTime+.2){const st=bgm.step,bar=(st>>3)%4,s=st&7,ch=CH[bar],t=bgm.next;
     if(!muted){if(s%2===0)tone(mf(BS[bar]+12),sd*1.6,'triangle',.09,0,t);const n=[ch[0],ch[1],ch[2],ch[0]+12][ARP[s]];tone(mf(n+12),sd*.9,'square',.022,0,t);
       if(S&&S.fever)tone(mf(n+24),sd*.6,'triangle',.035,0,t);if(s%2===1)noise(.04,.03,t,6000);if(s===0||s===4)noise(.08,.05,t,150);}
