@@ -602,7 +602,7 @@ const SE={},SE_KEYS=['mission','fever','event','wind','over','near','kosan','ite
 function loadSE(){if(seLoading||!AC)return;seLoading=true;SE_KEYS.concat(['bgm']).forEach(k=>{fetch('sounds/'+k+'.mp3').then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>new Promise((ok,ng)=>AC.decodeAudioData(b,ok,ng))).then(buf=>{SE[k]=buf;}).catch(()=>{});});}
 // BGM：魔王魂「8bit28」（sounds/bgm.mp3）。読めなければ下の自動演奏
 let bgmSrc=null,bgmGain=null;
-function fileBgmTick(){if(!AC)return false;const want=bgm.on&&!muted&&!!SE.bgm;if(want&&!bgmSrc){bgmSrc=AC.createBufferSource();bgmGain=AC.createGain();bgmSrc.buffer=SE.bgm;bgmSrc.loop=true;bgmGain.gain.value=.4;bgmSrc.connect(bgmGain);bgmGain.connect(AC.destination);bgmSrc.start();}else if(!want&&bgmSrc){try{bgmSrc.stop();}catch(_){}bgmSrc=null;}return !!SE.bgm;}
+function fileBgmTick(){if(!AC)return false;const want=bgm.on&&!muted&&!!SE.bgm;if(want&&!bgmSrc){bgmSrc=AC.createBufferSource();bgmGain=AC.createGain();bgmSrc.buffer=SE.bgm;bgmSrc.loop=true;bgmGain.gain.value=.4;bgmSrc.connect(bgmGain);bgmGain.connect(AC.destination);bgmSrc.start();}else if(!want&&bgmSrc){try{bgmSrc.stop();}catch(_){}bgmSrc=null;}if(bgmSrc)bgmSrc.playbackRate.value=S&&(S.fever||S.spurt)?1.1:1;return !!SE.bgm;}
 function playSE(n,v){const b=SE[n];if(!b||muted)return false;const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;if(n==='near')s.playbackRate.value=1+Math.min(v,24)/48;g.gain.value=n==='over'||n==='clear'?.7:.55;s.connect(g);g.connect(AC.destination);s.start();return true;}
 function tone(f,dur,type='square',vol=.06,slide=0,when=0){if(!AC||muted)return;const t=when||AC.currentTime;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);
   if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(40,f+slide),t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+.05);}
@@ -679,6 +679,61 @@ const TITLES=[
   {id:'cliff',name:'崖っぷちの推し活',f:r=>r.clear&&r.mental<20},
   {id:'mission3',name:'ミッションコンプ',f:r=>r.missions>=3},
   {id:'ss',name:'同担拒否SS',f:r=>r.rank==='SS'},
+  // ---- 参戦回数 ----
+  {id:'plays3',name:'リピーター',f:r=>r.plays>=3},
+  {id:'plays10',name:'常連参戦者',f:r=>r.plays>=10},
+  {id:'plays30',name:'通い詰めの民',f:r=>r.plays>=30},
+  {id:'plays100',name:'もはや住人',f:r=>r.plays>=100},
+  // ---- 最前到達 ----
+  {id:'clears3',name:'最前の常連',f:r=>r.clears>=3},
+  {id:'clears10',name:'最前に住む人',f:r=>r.clears>=10},
+  {id:'clears30',name:'最前の主',f:r=>r.clears>=30},
+  // ---- 進行度 ----
+  {id:'prog30',name:'開場ダッシュ',f:r=>r.prog>=30},
+  {id:'prog75',name:'折り返し地点',f:r=>r.prog>=75},
+  {id:'prog120',name:'あと一歩の景色',f:r=>r.prog>=120&&!r.clear},
+  // ---- スコア ----
+  {id:'sc5k',name:'入場完了',f:r=>r.score>=5000},
+  {id:'sc10k',name:'1万点の推し活',f:r=>r.score>=10000},
+  {id:'sc20k',name:'2万点の古参',f:r=>r.score>=20000},
+  {id:'sc30k',name:'3万点の猛者',f:r=>r.score>=30000},
+  {id:'sc40k',name:'4万点の怪物',f:r=>r.score>=40000},
+  // ---- ランク ----
+  {id:'rankA',name:'古参面',f:r=>r.rank==='A'||r.rank==='S'||r.rank==='SS'},
+  {id:'rankS',name:'認知まであと一歩',f:r=>r.rank==='S'||r.rank==='SS'},
+  // ---- コンボ ----
+  {id:'combo10',name:'リズムに乗る者',f:r=>r.combo>=10},
+  {id:'combo25',name:'コンボの鬼',f:r=>r.combo>=25},
+  {id:'combo40',name:'連続回避の求道者',f:r=>r.combo>=40},
+  {id:'combo60',name:'コンボ神',f:r=>r.combo>=60},
+  // ---- ギリギリ回避 ----
+  {id:'near10',name:'回避の見習い',f:r=>r.near+r.close>=10},
+  {id:'near60',name:'同担すり抜け名人',f:r=>r.near+r.close>=60},
+  {id:'near100',name:'残像の推し活',f:r=>r.near+r.close>=100},
+  {id:'close3',name:'ひやひや体験',f:r=>r.close>=3},
+  {id:'close15',name:'紙一重の住人',f:r=>r.close>=15},
+  {id:'rate90',name:'回避率9割の男',f:r=>r.enc>=20&&r.rate>=90},
+  // ---- グッズ ----
+  {id:'goods5',name:'グッズ収集家',f:r=>r.goods>=5},
+  {id:'goods12',name:'推しに貢ぐ見習い',f:r=>r.goods>=12},
+  {id:'goods30',name:'財布が空っぽ',f:r=>r.goods>=30},
+  {id:'goods45',name:'痛バ限界突破',f:r=>r.goods>=45},
+  // ---- FEVER ----
+  {id:'fever1',name:'FEVER初体験',f:r=>r.fever>=1},
+  {id:'fever5',name:'熱狂の推し活',f:r=>r.fever>=5},
+  {id:'fever8',name:'永遠のFEVER',f:r=>r.fever>=8},
+  // ---- サイン・ミッション ----
+  {id:'sign2',name:'サインコレクター',f:r=>r.signs>=2},
+  {id:'sign4',name:'サイン狂い',f:r=>r.signs>=4},
+  {id:'mission1',name:'ミッション初達成',f:r=>r.missions>=1},
+  {id:'mission2',name:'ミッション上手',f:r=>r.missions>=2},
+  // ---- 押しのけ・被弾 ----
+  {id:'fling3',name:'同担ぶん投げ初心者',f:r=>r.flings>=3},
+  {id:'fling10',name:'同担ぶん投げ名人',f:r=>r.flings>=10},
+  {id:'hit10',name:'もみくちゃ体験',f:r=>r.hits>=10},
+  {id:'hit20',name:'同担に愛された人',f:r=>r.hits>=20},
+  {id:'nohit',name:'無傷の旅人',f:r=>r.hits===0&&r.prog>=60},
+  {id:'mental10',name:'メンタル風前の灯',f:r=>r.mental<10&&r.prog>=60},
 ];
 const RANKS=[[34000,'SS'],[24000,'S'],[16000,'A'],[10000,'B'],[5000,'C'],[0,'D']];
 const RANK_NAME={SS:'推しに認知された人',S:'最前管理人',A:'古参面',B:'一般参戦勢',C:'にわか',D:'茶の間'};
@@ -1004,7 +1059,7 @@ function endGame(clear){
   const entry={s:sc,k:rank,o:oshi[2],c:clear?1:0,d:date,id:Date.now()+Math.random()};
   SAVE.top=SAVE.top.concat(entry).sort((a,b)=>b.s-a.s).slice(0,10);const pos=SAVE.top.indexOf(entry);
   const newBest=sc>SAVE.best;SAVE.plays++;if(newBest)SAVE.best=sc;SAVE.bestCombo=Math.max(SAVE.bestCombo,s.maxCombo);if(clear)SAVE.clears++;
-  const R={clear,rank,hits:s.hits,near:s.near,close:s.close,goods:s.goods,signs:s.signs,fever:s.feverCount,queue:s.queuePass,mental:s.mental,missions:s.msDone};
+  const R={clear,rank,hits:s.hits,near:s.near,close:s.close,goods:s.goods,signs:s.signs,fever:s.feverCount,queue:s.queuePass,mental:s.mental,missions:s.msDone,score:sc,combo:s.maxCombo,flings:s.flings,prog:150-rows,rate,enc,plays:SAVE.plays,clears:SAVE.clears};
   const newly=TITLES.filter(t=>!SAVE.titles.includes(t.id)&&t.f(R));newly.forEach(t=>SAVE.titles.push(t.id));writeSave();
   const runTitle=clear&&s.hits===0?'ノーダメ最前の伝説':RANK_NAME[rank];
   $('card').src=makeCard({clear,score:sc,rank,line,newBest,enc,rate,near:s.near+s.close,close:s.close,maxCombo:s.maxCombo,goods:s.goods,obs,reach:clear?'最前列':'あと'+rows+'列',title:runTitle,date});
